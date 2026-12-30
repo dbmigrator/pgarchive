@@ -41,15 +41,11 @@ impl ReadConfig {
             return Ok(String::new());
         }
         if length < 0 {
-            return Err(io::Error::new(
-                io::ErrorKind::Other,
-                "invalid string length",
-            ));
+            return Err(io::Error::other("invalid string length"));
         }
         let mut buffer = vec![0; length as usize];
         f.read_exact(buffer.as_mut_slice())?;
-        let s = String::from_utf8(buffer)
-            .map_err(|e| io::Error::new(io::ErrorKind::Other, e.to_string()))?;
+        let s = String::from_utf8(buffer).map_err(|e| io::Error::other(e.to_string()))?;
         Ok(s)
     }
 
@@ -64,12 +60,12 @@ impl ReadConfig {
     pub fn read_oid(&self, f: &mut (impl Read + ?Sized)) -> io::Result<Oid> {
         let v = self.read_string(f)?;
         Oid::from_str_radix(v.as_str(), 10)
-            .map_err(|e: ParseIntError| io::Error::new(io::ErrorKind::Other, e.to_string()))
+            .map_err(|e: ParseIntError| io::Error::other(e.to_string()))
     }
 
     pub fn read_offset(&self, f: &mut (impl Read + ?Sized)) -> io::Result<Offset> {
         if self.offset_size == 0 {
-            return Err(io::Error::new(io::ErrorKind::Other, "offset size unknown"));
+            return Err(io::Error::other("offset size unknown"));
         }
 
         let mut buffer = vec![0; self.offset_size + 1];
@@ -86,7 +82,7 @@ impl ReadConfig {
                 Ok(Offset::PosSet(offset))
             }
             3 => Ok(Offset::NoData),
-            _ => Err(io::Error::new(io::ErrorKind::Other, "invalid offset type")),
+            _ => Err(io::Error::other("invalid offset type")),
         }
     }
 
@@ -113,7 +109,7 @@ impl ReadConfig {
 
 fn read_int(f: &mut (impl Read + ?Sized), int_size: usize) -> io::Result<i64> {
     if int_size == 0 {
-        return Err(io::Error::new(io::ErrorKind::Other, "integer size unknown"));
+        return Err(io::Error::other("integer size unknown"));
     }
 
     let mut buffer = vec![0; int_size + 1];
