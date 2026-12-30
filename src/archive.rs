@@ -2,7 +2,6 @@ use crate::io::ReadConfig;
 use crate::toc::{read_toc, TocEntry};
 use crate::types::{ArchiveError, CompressionMethod, Section, Version};
 use chrono::prelude::*;
-use flate2::read::GzDecoder;
 use flate2::read::ZlibDecoder;
 use std::fmt;
 use std::fs::File;
@@ -144,9 +143,9 @@ impl Archive {
         } else {
             let compression = io_config.read_int(f)?;
             match compression {
-                -1 => Ok(CompressionMethod::ZSTD),
                 0 => Ok(CompressionMethod::None),
-                1..=9 => Ok(CompressionMethod::Gzip(compression)),
+                // -1 is Z_DEFAULT_COMPRESSION
+                -1 | 1..=9 => Ok(CompressionMethod::Gzip(compression)),
                 _ => Err(ArchiveError::InvalidData(
                     "invalid compression method".into(),
                 )),
@@ -213,7 +212,9 @@ impl Archive {
     /// applicable to entries in the `Section::Data` section.
     ///
     /// Decompression is automatically handled, so you can read the data directly
-    /// from the returned [`Read`](io::Read) instance.
+    /// from the returned [`Read`](io::Read) instance. Only uncompressed and gzip
+    /// compressed archives are supported; for other compression methods
+    /// [`ArchiveError::CompressionMethodNotSupported`] is returned.
     ///
     /// # Example
     ///
@@ -241,8 +242,9 @@ impl Archive {
         let reader = self.io_config.read_data(f, entry.offset)?;
         match self.compression_method {
             CompressionMethod::None => Ok(reader),
-            CompressionMethod::ZSTD => Ok(Box::new(ZlibDecoder::new(reader))),
-            CompressionMethod::Gzip(_) => Ok(Box::new(GzDecoder::new(reader))),
+            // pg_dump calls this gzip, but custom format archives contain zlib
+            // streams without a gzip header.
+            CompressionMethod::Gzip(_) => Ok(Box::new(ZlibDecoder::new(reader))),
             _ => Err(ArchiveError::CompressionMethodNotSupported(
                 self.compression_method,
             )),
@@ -282,7 +284,7 @@ mod tests {
             header,
             Archive {
                 version: (1, 14, 0),
-                compression_method: CompressionMethod::ZSTD,
+                compression_method: CompressionMethod::Gzip(-1),
                 create_date: NaiveDate::from_ymd_opt(2022, 11, 24)
                     .unwrap()
                     .and_hms_opt(7, 53, 20)
@@ -371,7 +373,7 @@ mod tests {
             header,
             Archive {
                 version: (1, 14, 0),
-                compression_method: CompressionMethod::ZSTD,
+                compression_method: CompressionMethod::Gzip(-1),
                 create_date: NaiveDate::from_ymd_opt(2022, 1, 24)
                     .unwrap()
                     .and_hms_opt(7, 53, 20)

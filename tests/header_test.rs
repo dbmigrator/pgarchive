@@ -9,7 +9,7 @@ fn test_parse_header() -> Result<(), pgarchive::ArchiveError> {
     assert_eq!(archive.database_name, "pizza");
     assert_eq!(
         archive.compression_method,
-        pgarchive::CompressionMethod::ZSTD
+        pgarchive::CompressionMethod::Gzip(-1)
     );
     assert_eq!(
         archive

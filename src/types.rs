@@ -72,11 +72,15 @@ impl TryFrom<u8> for BlockType {
 pub enum CompressionMethod {
     /// Data is not compressed
     None,
-    /// Data is compressed using gzip, with the given compress level (1..9)
+    /// Data is compressed using gzip, with the given compression level (1..9).
+    ///
+    /// The level is -1 if the default level was used. Archives made by
+    /// PostgreSQL 16 or later do not store the level, in which case it is 0.
     Gzip(i64),
-    /// Data is compressed using [LZ4](https://lz4.org).
+    /// Data is compressed using [LZ4](https://lz4.org). Reading data is not supported.
     LZ4,
-    /// Data is compressed using DEFLATE.
+    /// Data is compressed using [Zstandard](https://facebook.github.io/zstd/).
+    /// Reading data is not supported.
     ZSTD,
 }
 
